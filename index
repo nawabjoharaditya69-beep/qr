@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aplikasi Absensi QR Code Siswa</title>
+  
+  <!-- CSS Styling -->
+  <style>
+    :root {
+      --primary-color: #2b5876;
+      --secondary-color: #4e4376;
+      --success-color: #28a745;
+      --bg-color: #f4f7f6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: #333;
+      padding: 20px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 25px;
+      color: var(--primary-color);
+    }
+
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      flex: 1 1 450px;
+    }
+
+    h2 {
+      font-size: 1.2rem;
+      margin-bottom: 15px;
+      color: var(--secondary-color);
+      border-bottom: 2px solid #eee;
+      padding-bottom: 8px;
+    }
+
+    /* Scanner & Clock Section */
+    #clock-container {
+      background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+      color: white;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    #digital-clock {
+      font-size: 2rem;
+      font-weight: bold;
+    }
+
+    #date-display {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    #reader {
+      width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px dashed #ccc;
+    }
+
+    /* Table Section */
+    .table-responsive {
+      overflow-x: auto;
+      max-height: 400px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background-color: #f8f9fa;
+      color: #555;
+      position: sticky;
+      top: 0;
+    }
+
+    .btn {
+      background-color: var(--success-color);
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 15px;
+      transition: background 0.2s;
+    }
+
+    .btn:hover {
+      background-color: #218838;
+    }
+
+    .status-badge {
+      background: #e8f5e9;
+      color: #2e7d32;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+
+    /* Helper Input for Testing Manual Scan */
+    .manual-input {
+      margin-top: 15px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .manual-input input {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+  </style>
+
+  <!-- External Libraries (CDN) -->
+  <!-- 1. HTML5 QR Code Scanner -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <!-- 2. SheetJS (Export to Excel) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Sistem Absensi QR Code Siswa</h1>
+    <p>Pindai QR Code untuk mencatat kehadiran secara real-time</p>
+  </div>
+
+  <div class="container">
+    
+    <!-- Sisi Kiri: Scanner Kamera & Jam -->
+    <div class="card">
+      <div id="clock-container">
+        <div id="digital-clock">00:00:00</div>
+        <div id="date-display">Senin, 1 Januari 2026</div>
+      </div>
+
+      <h2>Scanner Kamera QR</h2>
+      <div id="reader"></div>
+
+      <!-- Fitur Input Manual / Simulasi scanner jika tidak ada kamera -->
+      <div class="manual-input">
+        <input type="text" id="manual-data" placeholder="Atau ketik format: Nama|NoWA (Contoh: Andi|628123456789)">
+        <button onclick="processManualInput()" style="padding: 8px 12px; cursor: pointer;">Proses</button>
+      </div>
+      <small style="color: #666; display: block; margin-top: 5px;">*Format data pada QR Code idealnya: <b>Nama|NomorWA</b></small>
+    </div>
+
+    <!-- Sisi Kanan: Daftar Hadir Real-Time -->
+    <div class="card">
+      <h2>Daftar Kehadiran Hari Ini</h2>
+      <div class="table-responsive">
+        <table id="attendance-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Nama Siswa</th>
+              <th>Tanggal</th>
+              <th>Jam Masuk</th>
+              <th>Status WA</th>
+            </tr>
+          </thead>
+          <tbody id="attendance-body">
+            <!-- Data Absensi akan muncul di sini secara dinamis -->
+          </tbody>
+        </table>
+      </div>
+
+      <button class="btn" onclick="exportToExcel()">
+        ?? Download Rekap Excel
+      </button>
+    </div>
+
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // Array untuk menyimpan data absensi
+    let attendanceData = [];
+
+    // 1. FUNGSI JAM REAL-TIME
+    function updateClock() {
+      const now = new Date();
+      
+      // Format Jam
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('digital-clock').textContent = `${hours}:${minutes}:${seconds}`;
+
+      // Format Tanggal
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      document.getElementById('date-display').textContent = now.toLocaleDateString('id-ID', options);
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // 2. FUNGSI WHATSAPP AUTOMATION
+    function sendWhatsAppNotification(nama, nomorWA, jam, tanggal) {
+      // Pastikan nomor diawali dengan kode negara tanpa tanda '+'
+      let formattedPhone = nomorWA.trim();
+      if (formattedPhone.startsWith('0')) {
+        formattedPhone = '62' + formattedPhone.slice(1);
+      }
+
+      // Pesan otomatis
+      const message = `Yth. Orang Tua/Wali dari *${nama}*,\n\nInforming bahwa siswa atas nama *${nama}* telah *HADIR* di sekolah pada:\n\n?? Tanggal: ${tanggal}\n? Jam: ${jam} WIB\n\nTerima kasih.`;
+
+      // Buat URL API WhatsApp
+      const waUrl = `https://api.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(message)}`;
+
+      // Buka tab baru untuk mengirim WhatsApp otomatis
+      window.open(waUrl, '_blank');
+    }
+
+    // 3. PROSES ABSENSI DATA SISWA
+    function handleAttendance(qrContent) {
+      // Format QR yang diharapkan: "Nama|NomorWA"
+      const dataParts = qrContent.split('|');
+      
+      const nama = dataParts[0] ? dataParts[0].trim() : "Siswa Tanpa Nama";
+      const nomorWA = dataParts[1] ? dataParts[1].trim() : "";
+
+      const now = new Date();
+      const jam = now.toLocaleTimeString('id-ID');
+      const tanggal = now.toLocaleDateString('id-ID');
+
+      // Cek apakah siswa sudah absen hari ini
+      const isAlreadyPresent = attendanceData.some(item => item.nama.toLowerCase() === nama.toLowerCase());
+      
+      if (isAlreadyPresent) {
+        alert(`Siswa atas nama "${nama}" SUDAH melakukan absensi hari ini!`);
+        return;
+      }
+
+      // Tambah data ke Array
+      const newRecord = {
+        no: attendanceData.length + 1,
+        nama: nama,
+        tanggal: tanggal,
+        jam: jam,
+        waSent: nomorWA ? "Terkirim" : "No WA Kosong"
+      };
+      
+      attendanceData.push(newRecord);
+
+      // Perbarui Tampilan Tabel
+      renderTable();
+
+      // Kirim Notifikasi WhatsApp jika nomor WA tersedia
+      if (nomorWA) {
+        sendWhatsAppNotification(nama, nomorWA, jam, tanggal);
+      } else {
+        alert(`Absen berhasil untuk ${nama}, tetapi Nomor WA orang tua tidak ditemukan.`);
+      }
+    }
+
+    // Render Data ke Tabel HTML
+    function renderTable() {
+      const tbody = document.getElementById('attendance-body');
+      tbody.innerHTML = '';
+
+      attendanceData.forEach((item) => {
+        const row = `
+          <tr>
+            <td>${item.no}</td>
+            <td><b>${item.nama}</b></td>
+            <td>${item.tanggal}</td>
+            <td>${item.jam}</td>
+            <td><span class="status-badge">${item.waSent}</span></td>
+          </tr>
+        `;
+        tbody.innerHTML += row;
+      });
+    }
+
+    // 4. SCANNER KAMERA REAL-TIME
+    function onScanSuccess(decodedText, decodedResult) {
+      // Panggil fungsi penanganan absensi saat QR berhasil di-scan
+      handleAttendance(decodedText);
+    }
+
+    function onScanFailure(error) {
+      // Diamkan error scanner default agar tidak memenuhi log
+    }
+
+    // Inisialisasi HTML5 QR Scanner
+    let html5QrcodeScanner = new Html5QrcodeScanner(
+      "reader", 
+      { fps: 10, qrbox: { width: 250, height: 250 } }, 
+      /* verbose= */ false
+    );
+    html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+
+    // Manual Input Handler (Untuk Pengujian Tanpa QR)
+    function processManualInput() {
+      const inputVal = document.getElementById('manual-data').value;
+      if (!inputVal) {
+        alert("Silakan masukkan teks terlebih dahulu.");
+        return;
+      }
+      handleAttendance(inputVal);
+      document.getElementById('manual-data').value = '';
+    }
+
+    // 5. FITUR EXPORT REKAP KE MS EXCEL
+    function exportToExcel() {
+      if (attendanceData.length === 0) {
+        alert("Belum ada data absensi untuk di-export!");
+        return;
+      }
+
+      // Format data untuk SheetJS
+      const excelData = attendanceData.map(item => ({
+        "No": item.no,
+        "Nama Siswa": item.nama,
+        "Tanggal Absen": item.tanggal,
+        "Jam Masuk": item.jam,
+        "Status Kirim WA": item.waSent
+      }));
+
+      // Buat workbook dan worksheet
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Absensi Siswa");
+
+      // Set nama file berdasarkan tanggal
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(workbook, `Rekap_Absensi_Siswa_${today}.xlsx`);
+    }
+  </script>
+</body>
+</html>
